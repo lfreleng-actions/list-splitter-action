@@ -173,7 +173,10 @@ def interpret(batch: Sequence[Lookup], reply: Mapping[str, Any]) -> list[Result]
         entry: dict[str, Any] = error if isinstance(error, dict) else {}
         message = str(entry.get("message", error))
         path = entry.get("path")
-        where = path[0] if isinstance(path, list) and path else None
+        # Only a field name can be an alias; a list or an object there
+        # names no lookup, and could not be looked for among them.
+        first = path[0] if isinstance(path, list) and path else None
+        where = first if isinstance(first, str) else None
         if where not in aliases:
             raise GitHubError(f"GitHub refused the query: {message}")
         if entry.get("type") != "NOT_FOUND":
