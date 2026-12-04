@@ -130,6 +130,15 @@ class InterpretTest(unittest.TestCase):
                 with self.assertRaises(GitHubError):
                     graphql.interpret(self.batch, reply)
 
+    @unittest.expectedFailure
+    def test_errors_with_a_path_naming_no_alias_fail_the_query(self) -> None:
+        """A path that starts with no field name names no lookup either."""
+        for where in (["l0"], {"l0": 1}, 0, None):
+            reply = {"data": {}, "errors": [{"path": [where], "message": "odd"}]}
+            with self.subTest(where=where):
+                with self.assertRaises(GitHubError):
+                    graphql.interpret(self.batch, reply)
+
     def test_field_of_refuses_a_reply_of_the_wrong_shape(self) -> None:
         """A field GitHub always sends, missing or mistyped, is an error."""
         self.assertEqual(graphql.field_of({"n": 1}, "n", int), 1)
