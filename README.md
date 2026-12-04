@@ -333,3 +333,21 @@ downloads nothing there. Run the tests locally with:
 ```bash
 python3 -B -m unittest discover -s tests
 ```
+
+### Fuzzing
+
+Three [Atheris](https://github.com/google/atheris) harnesses check the
+code that reads untrusted text against its documented contract:
+`tests/fuzz_tokens.py` splits, deduplicates and collects lists,
+`tests/fuzz_references.py` reads tokens in every validate mode, and
+`tests/fuzz_graphql.py` renders queries and reads GitHub's replies. The
+unit suite replays every seed without Atheris. A daily organisation job
+runs the harnesses; to fuzz one by hand, from the repository root:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install atheris
+.venv/bin/python tests/fuzz_references.py -max_total_time=60
+```
+
+Pass files instead to run each one once, such as an input a failure
+report gives.
