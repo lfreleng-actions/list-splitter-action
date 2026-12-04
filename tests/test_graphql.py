@@ -130,7 +130,6 @@ class InterpretTest(unittest.TestCase):
                 with self.assertRaises(GitHubError):
                     graphql.interpret(self.batch, reply)
 
-    @unittest.expectedFailure
     def test_errors_with_a_path_naming_no_alias_fail_the_query(self) -> None:
         """A path that starts with no field name names no lookup either."""
         for where in (["l0"], {"l0": 1}, 0, None):
