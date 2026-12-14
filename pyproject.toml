@@ -10,7 +10,7 @@
 # free of features newer than any interpreter it supports.
 pythonVersion = "3.11"
 pythonPlatform = "All"
-typeCheckingMode = "standard"
+typeCheckingMode = "strict"
 include = ["scripts", "tests"]
 # The tests import the script as a top-level module, as python3 does
 # when it puts the script's directory on sys.path.
