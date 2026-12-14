@@ -31,7 +31,7 @@ import sys
 from collections.abc import Sequence
 from typing import TypeVar
 
-from fuzz_support import decode, require, with_seeds
+from fuzz_support import decode, instrument_atheris, require, with_seeds
 from list_splitter import tokens
 from list_splitter.action import Failure, collect
 from list_splitter.categories.base import InvalidItem, Item
@@ -177,10 +177,10 @@ SEEDS: tuple[bytes, ...] = (
 
 def main() -> None:
     """Fuzz check() from the seeds, or run it once on each file named."""
+    # Atheris is installed only when running the fuzz harness.
     import atheris  # type: ignore[import-not-found]
 
-    # basedpyright's bundled stubs omit instrument_all, which Atheris has.
-    atheris.instrument_all()  # pyright: ignore[reportAttributeAccessIssue]
+    instrument_atheris(atheris)
     atheris.Setup(with_seeds(sys.argv, SEEDS), check)
     atheris.Fuzz()
 

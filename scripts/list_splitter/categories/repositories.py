@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from ..graphql import Argument, Lookup, Step, field_of
 from .base import NOT_FOUND, Context, InvalidItem, Item, Verifiable, check_place
@@ -63,7 +63,9 @@ class Repository(Verifiable):
         return {
             "html_url": field_of(node, "url", str),
             "default_branch": (
-                field_of(branch, "name", str) if isinstance(branch, dict) else None
+                field_of(cast(dict[str, Any], branch), "name", str)
+                if isinstance(branch, dict)
+                else None
             ),
             "archived": field_of(node, "isArchived", bool),
             "fork": field_of(node, "isFork", bool),

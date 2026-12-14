@@ -197,7 +197,10 @@ class GraphQLOracleTest(unittest.TestCase):
 
     def test_check_interpret_rejects_reading_a_refused_reply(self) -> None:
         """A reply GitHub refused as a whole must raise, not read as absent."""
-        reply = {"data": {}, "errors": [{"path": [["l0"]], "message": "odd"}]}
+        reply: dict[str, object] = {
+            "data": {},
+            "errors": [{"path": [["l0"]], "message": "odd"}],
+        }
         fuzz_graphql.check_interpret(self.lookups, reply, None)
         with self.assertRaises(ContractBreach):
             fuzz_graphql.check_interpret(

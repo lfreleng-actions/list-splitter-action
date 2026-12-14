@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 from ..graphql import Argument, Lookup, Step, field_of
 from .accounts import LOGIN
@@ -131,7 +131,7 @@ class NumberedReference(Verifiable):
         if typename != self.typename:
             found = TYPENAMES.get(typename, typename)
             raise InvalidItem(f"is {found}, not {TYPENAMES[self.typename]}")
-        holder = field_of(node, "repository", dict)
+        holder = cast(dict[str, Any], field_of(node, "repository", dict))
         place = (
             f"{field_of(holder, 'nameWithOwner', str)}#{field_of(node, 'number', int)}"
         )

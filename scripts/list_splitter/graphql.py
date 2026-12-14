@@ -27,7 +27,7 @@ import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 # Measured against api.github.com: GitHub resolves the aliases of one
 # query in turn, around 45 ms each for a repository, while separate
@@ -147,14 +147,16 @@ def render(batch: Sequence[Lookup]) -> dict[str, Any]:
     return {"query": f"{signature} {{ {' '.join(fields)} }}", "variables": variables}
 
 
-def walk(lookup: Lookup, node: Any) -> Result:
+def walk(lookup: Lookup, node: object) -> Result:
     """Follow a lookup's path through its part of the reply."""
     for depth, step in enumerate(lookup.path):
         if depth:
-            node = node.get(step.field)
+            if not isinstance(node, dict):
+                return Absent(step.missing)
+            node = cast(dict[str, Any], node).get(step.field)
         if not isinstance(node, dict):
             return Absent(step.missing)
-    return Found(node)
+    return Found(cast(dict[str, Any], node))
 
 
 def interpret(batch: Sequence[Lookup], reply: Mapping[str, Any]) -> list[Result]:
@@ -164,26 +166,32 @@ def interpret(batch: Sequence[Lookup], reply: Mapping[str, Any]) -> list[Result]
     other error naming a lookup fails that lookup; an error naming none
     means GitHub refused the query as a whole.
     """
-    errors = reply.get("errors") or []
+    errors: object = reply.get("errors") or []
     if not isinstance(errors, list):
         raise GitHubError("GitHub refused the query")
+    errors = cast(list[object], errors)
     aliases = {alias(index) for index in range(len(batch))}
     refusals: dict[str, str] = {}
     for error in errors:
-        entry: dict[str, Any] = error if isinstance(error, dict) else {}
+        entry: dict[str, Any] = (
+            cast(dict[str, Any], error) if isinstance(error, dict) else {}
+        )
         message = str(entry.get("message", error))
-        path = entry.get("path")
+        path: object = entry.get("path")
         # Only a field name can be an alias; a list or an object there
         # names no lookup, and could not be looked for among them.
-        first = path[0] if isinstance(path, list) and path else None
+        first: object = (
+            cast(list[object], path)[0] if isinstance(path, list) and path else None
+        )
         where = first if isinstance(first, str) else None
         if where not in aliases:
             raise GitHubError(f"GitHub refused the query: {message}")
         if entry.get("type") != "NOT_FOUND":
             refusals.setdefault(str(where), f"GitHub refused the lookup: {message}")
-    data = reply.get("data")
+    data: object = reply.get("data")
     if not isinstance(data, dict):
         raise GitHubError("GitHub's reply carried no data")
+    data = cast(dict[str, Any], data)
     results: list[Result] = []
     for index, lookup in enumerate(batch):
         refusal = refusals.get(alias(index))
@@ -254,7 +262,9 @@ def describe(error: urllib.error.HTTPError) -> str:
         reply = json.loads(error.read())
     except (OSError, ValueError, RecursionError, http.client.HTTPException):
         return str(error.reason)
-    message = reply.get("message") if isinstance(reply, dict) else None
+    message = (
+        cast(dict[str, Any], reply).get("message") if isinstance(reply, dict) else None
+    )
     return message if isinstance(message, str) else str(error.reason)
 
 
@@ -304,12 +314,12 @@ class HttpTransport:
         except (OSError, http.client.HTTPException) as exc:
             raise TransientError(f"could not reach GitHub: {exc}") from exc
         try:
-            reply = json.loads(raw)
+            reply: object = json.loads(raw)
         except (ValueError, RecursionError) as exc:
             raise GitHubError("GitHub's reply is not JSON") from exc
         if not isinstance(reply, dict):
             raise GitHubError("GitHub's reply is not a JSON object")
-        return reply
+        return cast(dict[str, Any], reply)
 
 
 def field_of(node: Mapping[str, Any], key: str, kind: type[Value]) -> Value:
