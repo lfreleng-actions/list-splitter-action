@@ -30,9 +30,9 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 
-from fuzz_support import decode, require, with_seeds
+from fuzz_support import decode, instrument_atheris, require, with_seeds
 from list_splitter import graphql
 from list_splitter.categories.accounts import Organisation, User
 from list_splitter.categories.base import Item, Verifiable
@@ -145,38 +145,48 @@ def expected_results(
 ) -> list[Result] | None:
     """What interpret() should return for the reply, or None for GitHubError."""
     aliases = [f"l{index}" for index in range(len(lookups))]
-    errors = reply.get("errors")
+    errors: object = reply.get("errors")
     if not errors:
         errors = []
     if not isinstance(errors, list):
         return REFUSED
+    error_entries = cast(list[object], errors)
     refusals: dict[str, str] = {}
-    for error in errors:
-        path = error.get("path") if isinstance(error, dict) else None
-        first = path[0] if isinstance(path, list) and len(path) > 0 else None
+    for error in error_entries:
+        entry: dict[str, Any] = (
+            cast(dict[str, Any], error) if isinstance(error, dict) else {}
+        )
+        path: object = entry.get("path")
+        path_values = cast(list[object], path) if isinstance(path, list) else []
+        first: object = path_values[0] if path_values else None
         if not isinstance(first, str) or first not in aliases:
             return REFUSED
-        assert isinstance(error, dict)
-        if error.get("type") != "NOT_FOUND" and first not in refusals:
-            message = error["message"] if "message" in error else error
+        if entry.get("type") != "NOT_FOUND" and first not in refusals:
+            message: object = entry.get("message", error)
             refusals[first] = f"GitHub refused the lookup: {message}"
-    data = reply.get("data")
+    data: object = reply.get("data")
     if not isinstance(data, dict):
         return REFUSED
+    data = cast(dict[str, Any], data)
     results: list[Result] = []
     for name, lookup in zip(aliases, lookups, strict=True):
         if name in refusals:
             results.append(Absent(refusals[name]))
             continue
-        node: Any = data.get(name)
+        node: object = data.get(name)
         missing = None
         for depth, step in enumerate(lookup.path):
             if depth > 0:
-                node = node.get(step.field)
+                if not isinstance(node, dict):
+                    missing = step.missing
+                    break
+                node = cast(dict[str, Any], node).get(step.field)
             if not isinstance(node, dict):
                 missing = step.missing
                 break
-        results.append(Found(node) if missing is None else Absent(missing))
+        results.append(
+            Found(cast(dict[str, Any], node)) if missing is None else Absent(missing)
+        )
     return results
 
 
@@ -220,11 +230,12 @@ def check(data: bytes) -> None:
     check_render(lookups, graphql.render(lookups), template)
     # HttpTransport passes only a reply that decodes to a JSON object.
     try:
-        reply = json.loads(reader.rest())
+        reply: object = json.loads(reader.rest())
     except (ValueError, RecursionError):
         return
     if isinstance(reply, dict):
-        check_interpret(lookups, reply, interpret_or_refuse(lookups, reply))
+        typed_reply = cast(dict[str, Any], reply)
+        check_interpret(lookups, typed_reply, interpret_or_refuse(lookups, typed_reply))
 
 
 ONE_OF_EACH = write_batch(
@@ -268,10 +279,10 @@ SEEDS: tuple[bytes, ...] = (
 
 def main() -> None:
     """Fuzz check() from the seeds, or run it once on each file named."""
+    # Atheris is installed only when running the fuzz harness.
     import atheris  # type: ignore[import-not-found]
 
-    # basedpyright's bundled stubs omit instrument_all, which Atheris has.
-    atheris.instrument_all()  # pyright: ignore[reportAttributeAccessIssue]
+    instrument_atheris(atheris)
     atheris.Setup(with_seeds(sys.argv, SEEDS), check)
     atheris.Fuzz()
 

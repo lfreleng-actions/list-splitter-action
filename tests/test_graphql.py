@@ -120,12 +120,13 @@ class InterpretTest(unittest.TestCase):
 
     def test_errors_naming_no_lookup_fail_the_query(self) -> None:
         """Rate limits and malformed queries are not about any one item."""
-        for reply in (
+        replies: tuple[dict[str, Any], ...] = (
             {"errors": [{"type": "RATE_LIMITED", "message": "slow down"}]},
             {"data": {}, "errors": [{"path": ["viewer"], "message": "odd"}]},
             {"data": None},
             {"data": {}, "errors": "not a list"},
-        ):
+        )
+        for reply in replies:
             with self.subTest(reply=reply):
                 with self.assertRaises(GitHubError):
                     graphql.interpret(self.batch, reply)
@@ -133,7 +134,10 @@ class InterpretTest(unittest.TestCase):
     def test_errors_with_a_path_naming_no_alias_fail_the_query(self) -> None:
         """A path that starts with no field name names no lookup either."""
         for where in (["l0"], {"l0": 1}, 0, None):
-            reply = {"data": {}, "errors": [{"path": [where], "message": "odd"}]}
+            reply: dict[str, Any] = {
+                "data": {},
+                "errors": [{"path": [where], "message": "odd"}],
+            }
             with self.subTest(where=where):
                 with self.assertRaises(GitHubError):
                     graphql.interpret(self.batch, reply)

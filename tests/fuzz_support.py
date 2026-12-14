@@ -18,12 +18,22 @@ import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Protocol, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 
 class ContractBreach(AssertionError):
     """The code under test broke its documented contract on an input."""
+
+
+class _AtherisInstrumenter(Protocol):
+    def instrument_all(self) -> None: ...
+
+
+def instrument_atheris(module: object) -> None:
+    """Run Atheris's instrumentation API, which its bundled stubs omit."""
+    cast(_AtherisInstrumenter, module).instrument_all()
 
 
 def require(condition: bool, message: str) -> None:
